@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Roof leak map</title>
+<meta name="claude:search" content="A field tool for roofing crews to log roof leaks found from inside a building. Trace the roof outline by tapping corners on a satellite map or a screenshot, label the walls, then for each numbered leak take camera photos, add notes and two laser distances from chosen walls. Leaks pin on the roof plan with GPS points for Google Earth, and it exports a leak map report. Also called a leak survey, leak log or roof inspection report.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f6,#14171b);--card:light-dark(#fff,#1d2228);--ink:light-dark(#1b2026,#eef1f4);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#d9dde2,#323941);--roof:light-dark(#ffffff,#242b33);--deck:light-dark(#2a3138,#0d1013);--acc:#f26a1b;--acc2:light-dark(#c24f0c,#ff8a45);--warn:light-dark(#a33a00,#ffb07a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:20px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--deck);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(30px,6vw,44px)}
+header p{margin:2px 0 0;color:#b8c1ca;font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,.btn,select,input,textarea{font:inherit;font-size:16px}
+button,.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center;text-decoration:none}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ghost{background:transparent;color:inherit;border-color:#5a646e}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5}
+select,input,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:8px 10px;width:100%}
+textarea{min-height:72px;resize:vertical}
+label{font-size:14px;color:var(--mute);font-weight:500;display:block}
+label>input,label>select,label>textarea{margin-top:4px}
+header select{background:#3a434c;color:#fff;border-color:#55606b;width:auto;max-width:60vw}
+.main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.mapbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;position:sticky;top:12px}
+@media(max-width:860px){.mapbox{position:static}}
+.mapbox h2{font-size:24px}
+.mapmeta{color:var(--mute);font-size:14px;margin:2px 0 10px}
+svg#plan{width:100%;height:auto;display:block;max-height:70vh;touch-action:manipulation}
+.wall{cursor:pointer}
+.pickbar{background:var(--acc);color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pickbar button{min-height:36px;background:#fff;color:#1b2026;border:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.card.hi{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.lh{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.lh h3{font-size:28px;display:flex;align-items:center;gap:10px}
+.num{width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:inline-grid;place-items:center;font-size:20px}
+.shots{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 0}
+.shot{flex:none;width:120px;scroll-snap-align:start;position:relative}
+.shot img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;background:var(--line)}
+.shot small{display:block;font-size:13px;color:var(--mute)}
+.shot button{position:absolute;top:4px;right:4px;min-height:30px;width:30px;padding:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:0;font-size:16px}
+.cam{position:relative;overflow:hidden}
+.cam input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.meas{display:grid;gap:8px;margin:10px 0}
+.mf{display:grid;grid-template-columns:minmax(0,.8fr) auto minmax(0,1.1fr) auto;gap:6px;align-items:center}
+.mf span{color:var(--mute);font-size:14px}
+.mf button{padding:0 10px}
+.coord{font-size:14px;color:var(--mute);margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.coord b{color:var(--ink);font-weight:600}
+.coord a{color:var(--acc2);font-weight:600}
+.coord .w{color:var(--warn);font-weight:600}
+.note{font-size:14px;color:var(--mute)}
+.empty{text-align:center;padding:28px 14px;color:var(--mute)}
+.setup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.setup .full{grid-column:1/-1}
+@media(max-width:520px){.setup{grid-template-columns:minmax(0,1fr)}.mf{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.mf button{grid-column:1/-1}}
+.banner{background:light-dark(#fff3e8,#3a2414);border:1px solid var(--acc);border-radius:12px;padding:10px 14px;font-size:15px;margin-bottom:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:3000;max-width:90vw}
+.status{font-size:13px;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:18px;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2,.ed h2{font-size:28px;margin-bottom:6px}
+/* outline editor */
+.ed{position:fixed;inset:0;z-index:2000;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px));gap:8px}
+.ed[hidden]{display:none!important}
+.edtop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:40px;padding:0 12px}
+#mapEl{flex:1 0 auto;min-height:min(55vh,420px);border-radius:12px;border:1px solid var(--line);background:#20262c;position:relative}
+#edRect{flex:1;overflow:auto}
+.edfoot{display:grid;gap:8px}
+#edInfo{margin:0;font-size:14px;color:var(--mute)}
+.mapmsg{position:absolute;left:10px;right:10px;top:10px;z-index:1100;background:rgba(20,23,27,.92);color:#fff;border-radius:10px;padding:10px 12px;font-size:14px}
+.vx{background:var(--acc);color:#fff;border:2px solid #fff;border-radius:50%;display:grid!important;place-items:center;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.rep{position:fixed;inset:0;z-index:2000;background:var(--bg);overflow:auto;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
+.rep[hidden]{display:none!important}
+.reptop{position:sticky;top:0;z-index:1200;background:var(--bg);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top,0px) + 10px) 0 10px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.rep h1{font-size:clamp(30px,6vw,42px)}
+.rep .meta{color:var(--mute);font-size:14px;margin:4px 0 14px}
+.rmap{height:min(52vh,380px);border-radius:12px;position:relative;background:#20262c;margin:8px 0}
+.rleak{border-top:2px solid var(--line);padding:18px 0;break-inside:avoid}
+.rleak h2{font-size:26px;display:flex;gap:10px;align-items:center}
+.rleak p{margin:4px 0}
+.rleak a{color:var(--acc2);font-weight:600}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.rgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.rgrid small{color:var(--mute);font-size:12px}
+@media print{body>header,body>main,.reptop,.toast,.leaflet-control-container,.rot{display:none!important}.rep{position:static;overflow:visible;padding:0}.rmap{height:330px}.rleak{break-inside:avoid}}
+.sug{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;z-index:1500;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.sug li{padding:10px 12px;border-radius:8px;cursor:pointer;min-height:44px}
+.sug li:hover,.sug li:focus{background:var(--bg);outline:none}
+.rot{position:absolute;right:10px;top:10px;z-index:1100;display:flex;flex-direction:column;gap:6px}
+.rot button{min-height:40px;width:44px;padding:0;background:#fff;color:#1b2026;border:0;box-shadow:0 1px 4px rgba(0,0,0,.4);font-size:18px}
+.rot .sq{width:auto;padding:0 8px;font-size:13px}
+.rot .n svg{transition:transform .2s}
+.glogo{position:absolute;left:8px;bottom:6px;z-index:1000;color:#fff;font:600 13px/1 Barlow,system-ui,sans-serif;text-shadow:0 0 3px rgba(0,0,0,.9);pointer-events:none}
+.vx.sel{background:#fff;color:var(--acc);border-color:var(--acc);border-width:3px;box-shadow:0 0 0 6px rgba(242,106,27,.45)}
+.wl.leaflet-interactive{cursor:pointer}
+.pinx{font-size:16px;border-width:3px}.pinx.dim{opacity:.45}
+.dl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;background:#1b2026;color:#fff;border:2px solid #fff;border-radius:8px;padding:2px 8px;font:700 15px "Barlow Condensed",sans-serif}
+.wl{background:#fff;color:#1b2026;border-radius:6px;display:grid!important;place-items:center;font:700 14px "Barlow Condensed",sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+/* leaflet essentials (its own stylesheet can't load here) */
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-zoom-box,.leaflet-image-layer,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:none;outline:0;font:12px Barlow,sans-serif}
+.leaflet-tile,.leaflet-marker-icon{user-select:none;-webkit-user-drag:none}
+.leaflet-tile{visibility:hidden}.leaflet-tile-loaded{visibility:inherit}
+.leaflet-container img.leaflet-tile,.leaflet-container img.leaflet-image-layer{max-width:none!important;max-height:none!important}
+.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}.leaflet-shadow-pane{z-index:500}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}.leaflet-popup-pane{z-index:700}
+.leaflet-pane>svg path,.leaflet-tile-container{pointer-events:none}
+.leaflet-marker-icon.leaflet-interactive,.leaflet-pane>svg path.leaflet-interactive{pointer-events:auto;cursor:pointer}
+.leaflet-zoom-animated{transform-origin:0 0}
+.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
+.leaflet-zoom-anim .leaflet-tile,.leaflet-pan-anim .leaflet-tile{transition:none}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}.leaflet-top{top:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}.leaflet-right{right:0}
+.leaflet-control{position:relative;z-index:800;pointer-events:auto;float:left;clear:both}.leaflet-right .leaflet-control{float:right}
+.leaflet-top .leaflet-control{margin-top:10px}.leaflet-left .leaflet-control{margin-left:10px}.leaflet-right .leaflet-control{margin-right:0}.leaflet-bottom .leaflet-control{margin-bottom:0}
+.leaflet-control-zoom a{display:block;width:40px;height:40px;line-height:40px;text-align:center;background:#fff;color:#1b2026;text-decoration:none;font:700 22px system-ui;border-bottom:1px solid #ccc}
+.leaflet-rotate-pane{position:absolute;left:0;top:0}
+.leaflet-control-zoom{border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.leaflet-control-attribution{background:rgba(255,255,255,.8);color:#333;padding:0 5px;font-size:11px}
+.leaflet-control-attribution a{color:#333}
+@media(prefers-reduced-motion:reduce){.leaflet-zoom-anim .leaflet-zoom-animated{transition:none}}
+</style>
+
+<header class="band"><div class="wrap">
+  <div><h1>Roof leak map</h1><p id="sub">Log leaks from inside, map them on the roof</p></div>
+  <div class="row">
+    <select id="jobSel" aria-label="Job"></select>
+    <button class="ghost" id="newJob">New job</button><button class="ghost" id="setBtn" aria-label="Map settings">Map</button>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div id="banner" class="banner" hidden></div>
+  <div id="app"><div class="empty">Loading…</div></div>
+</div></main>
+
+<dialog id="jobDlg"><form id="jobForm">
+  <h2 id="jobDlgT">New job</h2>
+  <div class="setup">
+    <label class="full">Job / building name<input id="jName" required placeholder="e.g. Warehouse B"></label>
+    <label class="full">Address<input id="jAddr" placeholder="Fills in from the satellite map if left blank"></label>
+  </div>
+  <p class="note" style="margin:12px 0 0">Next you'll outline the roof by tapping its corners.</p>
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+    <button type="button" id="jDel" hidden>Delete job</button>
+    <div class="row" style="margin-left:auto"><button type="button" id="jCancel">Cancel</button><button class="pri" id="jSave" type="submit">Save</button></div>
+  </div>
+</form></dialog>
+
+<dialog id="setDlg"><form id="setForm">
+  <h2>Satellite pictures</h2>
+  <div class="setup">
+    <label class="full">Source<select id="setSrc"><option value="google">Google (same pictures as Google Maps)</option><option value="esri">Esri (free, no key)</option></select></label>
+    <label class="full">Google Maps key<input id="setKey" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+  </div>
+  <p class="note" id="setMsg" style="margin:10px 0 0">Without a key, the app uses Esri's pictures.</p>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" id="setTest">Test key</button><button type="button" id="setCancel">Cancel</button><button class="pri" type="submit">Save</button></div>
+</form></dialog>
+
+<div class="ed" id="ed" hidden role="dialog" aria-label="Roof outline">
+  <div class="edtop">
+    <h2>Roof outline</h2>
+    <div class="tabs" role="tablist">
+      <button data-mode="sat" id="tabSat">Satellite</button>
+      <button data-mode="shot" id="tabShot">Screenshot</button>
+      <button data-mode="rect" id="tabRect">Rectangle</button>
+    </div>
+    <div class="row"><button id="edClose">Cancel</button><button class="pri" id="edDone">Use this outline</button></div>
+  </div>
+  <div class="row" id="barSat" style="position:relative">
+    <input id="q" placeholder="Address or lat, long" style="flex:1 1 200px" enterkeyhint="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug">
+    <button id="qGo">Find</button><button id="qMe">My location</button>
+    <ul id="sug" class="sug" role="listbox" hidden></ul>
+  </div>
+  <div class="row" id="barShot">
+    <label class="btn cam">Choose screenshot<input type="file" accept="image/*" id="shotIn"></label>
+    <a class="btn" id="geOpen" href="https://earth.google.com/web/" target="_blank" rel="noopener">Open Google Earth</a>
+    <span class="note" style="flex:1 1 220px">In Google Earth: tap the compass so north is up, measure one wall with the ruler, then screenshot with the measurement showing.</span>
+  </div>
+  <div id="mapEl"></div>
+  <div id="edRect" hidden>
+    <div class="setup">
+      <label>East–west length (ft)<input id="rLen" type="number" inputmode="decimal" step="any" min="1"></label>
+      <label>North–south depth (ft)<input id="rDep" type="number" inputmode="decimal" step="any" min="1"></label>
+      <label class="full">NW corner lat, long (optional, for GPS)<input id="rLL" inputmode="decimal" placeholder="38.2527, -85.7585"></label>
+      <label class="full">Building turned clockwise from true north (°)<input id="rRot" type="number" inputmode="decimal" step="any" value="0"></label>
+      <p class="note full" style="margin:0">Walls come out as A north, B east, C south, D west.</p>
+    </div>
+  </div>
+  <div class="edfoot">
+    <p id="edInfo"></p>
+    <div class="setup" id="shotScale" hidden>
+      <label>Wall you measured<select id="sW"><option value="0">Wall A</option></select></label>
+      <label>Its length (ft)<input id="sA" type="number" inputmode="decimal" step="any" min="1"></label>
+      <p class="note full" id="ocrMsg" style="margin:0" hidden></p>
+      <label>Corner 1 lat, long (optional, for GPS)<input id="sLL" inputmode="decimal" placeholder="38.2527, -85.7585"></label>
+    </div>
+    <div class="row"><button id="edUndo">Undo</button><button id="edClear">Clear</button><button id="edDelPt" hidden>Delete corner</button><button id="edAuto">Auto outline</button><button id="edSq">Square corners</button></div>
+  </div>
+</div>
+
+<div class="rep" id="rep" hidden role="dialog" aria-label="Leak report">
+  <div class="reptop"><button id="repClose">Close</button><div class="row"><button id="repPrint">Print / PDF</button><button id="repKml">Google Earth file</button><button id="repDl">Download</button></div></div>
+  <div id="repBody" class="wrap"></div>
+</div>
+
+<input type="file" id="camIn" accept="image/*" capture="environment" multiple tabindex="-1" aria-hidden="true" style="position:fixed;left:-9999px;top:0;opacity:0;width:1px;height:1px">
+<input type="file" id="libIn" accept="image/*" multiple tabindex="-1" aria-hidden="true" style="position:fixed;left:-9999px;top:0;opacity:0;width:1px;height:1px">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FT=0.3048,MLAT=111320;
+const L_=window.L||null;
+const ROT=!!(L_&&L_.Map&&L_.Map.prototype.setBearing);
+const mapOpts=o=>ROT?{...o,rotate:true,bearing:0,touchRotate:true,shiftKeyRotate:true,rotateControl:false,compassBearing:false}:o;
+const GEO='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/';
+// ----- satellite imagery: Google (Map Tiles API, needs the owner's key) or Esri (no key) -----
+const GKEY_BUILTIN=''; // paste a Google key here to give every device Google pictures without typing it in
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const imgSrc=()=>ls.get('lm-src')||'google',gKey=()=>(ls.get('lm-gkey')||GKEY_BUILTIN||'').trim();
+let gSess=null;
+async function googleSession(key,force){
+  try{const c=JSON.parse(ls.get('lm-gsess')||'null');if(!force&&c&&c.key===key&&c.expiry*1000>Date.now()+3600e3)return c.session}catch(e){}
+  const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:'satellite',language:'en-US',region:'US'})});
+  const d=await r.json().catch(()=>({}));if(!r.ok||!d.session)throw new Error(d.error?.message||('Google said '+r.status));
+  ls.set('lm-gsess',JSON.stringify({key,session:d.session,expiry:+d.expiry}));return d.session;
+}
+function esriLayer(map,onLoad){const t=L_.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:22,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});if(onLoad)t.on('tileload',onLoad);return t.addTo(map)}
+function satLayer(map,onLoad){
+  const key=gKey();if(imgSrc()!=='google'||!key){esriLayer(map,onLoad);return}
+  googleSession(key).then(sess=>{
+    if(!map._container)return;
+    const t=L_.tileLayer('https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session='+encodeURIComponent(sess)+'&key='+encodeURIComponent(key),{maxNativeZoom:20,maxZoom:22,attribution:'Google'});
+    let fails=0,ok=0;t.on('tileload',()=>{ok++;onLoad&&onLoad()});t.on('tileerror',()=>{if(++fails>8&&!ok){map.removeLayer(t);esriLayer(map,onLoad);toast('Google pictures didn’t load, so the app switched to Esri')}});
+    t.addTo(map);
+    const logo=document.createElement('div');logo.className='glogo';logo.textContent='Google Maps';map.getContainer().appendChild(logo);
+    let last='Google';
+    const credit=async()=>{try{const b=map.getBounds(),z=Math.round(map.getZoom());
+      const d=await getJSON(`https://tile.googleapis.com/tile/v1/viewport?session=${encodeURIComponent(sess)}&key=${encodeURIComponent(key)}&zoom=${z}&north=${b.getNorth()}&south=${b.getSouth()}&east=${b.getEast()}&west=${b.getWest()}`);
+      const c=esc(d.copyright||'Google');if(c!==last&&map.attributionControl){map.attributionControl.removeAttribution(last);map.attributionControl.addAttribution(c);last=c}}catch(e){}};
+    map.on('moveend',credit);credit();
+  }).catch(e=>{if(!map._container)return;esriLayer(map,onLoad);toast('Google key problem: '+(e.message||e)+'. Using Esri for now.')});
+}
+
+function addRot(map,el,wallA){
+  if(!ROT)return;
+  const d=document.createElement('div');d.className='rot';
+  d.innerHTML='<button class="n" aria-label="North up" title="North up"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2l5 11H7z" fill="#e0301e"/><path d="M12 22l-5-9h10z" fill="#7a838c"/></svg></button><button aria-label="Rotate left" title="Rotate left">⟲</button><button aria-label="Rotate right" title="Rotate right">⟳</button>'+(wallA?'<button class="sq" aria-label="Turn the map so wall A runs flat" title="Align to wall A">Align</button>':'');
+  L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);el.appendChild(d);
+  const [n,l,r,s]=d.querySelectorAll('button'),b=()=>map.getBearing?map.getBearing():0;
+  const upd=()=>{n.firstChild.style.transform=`rotate(${b()}deg)`};
+  n.onclick=()=>{map.setBearing(0);upd()};l.onclick=()=>{map.setBearing(b()-15);upd()};r.onclick=()=>{map.setBearing(b()+15);upd()};
+  if(s)s.onclick=()=>{const v=wallA();if(!v){toast('Tap two corners first');return}let a=Math.atan2(v.y,v.x)*180/Math.PI;while(a>90)a-=180;while(a<=-90)a+=180;map.setBearing(a);upd()};
+  map.on('rotate rotateend moveend',upd);upd();
+}
+const letter=i=>i<26?String.fromCharCode(65+i):'W'+(i+1);
+let store=null,mode='',jobs=[],jobId=null,leaks=[],hi=null,pick=null,unsubLeaks=null;
+
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function banner(t){const b=$('#banner');b.textContent=t;b.hidden=!t}
+const job=()=>jobs.find(j=>j.id===jobId);
+const stamp=t=>new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const parseLL=s=>{const m=String(s||'').match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);return m&&Math.abs(+m[1])<=90&&Math.abs(+m[2])<=180?{lat:+m[1],lng:+m[2]}:null};
+
+// ---------- geometry (feet; x east, y north) ----------
+const area=P=>{let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p.x*q.y-q.x*p.y}return a/2};
+function walls(P){const ccw=area(P)>0;return P.map((p,i)=>{const q=P[(i+1)%P.length],dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,d={x:dx/len,y:dy/len};
+  const n=ccw?{x:-d.y,y:d.x}:{x:d.y,y:-d.x};return {i,a:p,b:q,len,n,mid:{x:(p.x+q.x)/2,y:(p.y+q.y)/2}}})}
+function inside(P,pt){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a.y>pt.y)!==(b.y>pt.y)&&pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
+function leakPos(l,j){
+  const P=j?.poly;if(!P||P.length<3)return {err:'Outline the roof first'};
+  const d1=parseFloat(l.d1),d2=parseFloat(l.d2);if(isNaN(d1)||isNaN(d2))return {err:'Enter both measurements to pin it'};
+  const W=walls(P),A=W[+l.w1],B=W[+l.w2];if(!A||!B)return {err:'Pick two walls'};
+  const c1=A.n.x*A.a.x+A.n.y*A.a.y+d1,c2=B.n.x*B.a.x+B.n.y*B.a.y+d2,det=A.n.x*B.n.y-A.n.y*B.n.x;
+  if(Math.abs(det)<0.08)return {err:'Those two walls run parallel. Measure from one wall each way'};
+  const p={x:(c1*B.n.y-A.n.y*c2)/det,y:(A.n.x*c2-c1*B.n.x)/det};
+  p.out=!inside(P,p);return p;
+}
+const toLL=(p,j)=>{const a=j?.anchor;if(!a||!p||p.err)return null;return {lat:+(a.lat+p.y*FT/MLAT).toFixed(7),lng:+(a.lng+p.x*FT/(MLAT*Math.cos(a.lat*Math.PI/180))).toFixed(7)}};
+const fromLL=(ll,a)=>({x:(ll.lng-a.lng)*MLAT*Math.cos(a.lat*Math.PI/180)/FT,y:(ll.lat-a.lat)*MLAT/FT});
+
+// ---------- storage: claude cloud (db+assets) or this device (IndexedDB) ----------
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('leakmap',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('jobs',{keyPath:'id'});d.createObjectStore('leaks',{keyPath:'id'});d.createObjectStore('photos')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function makeDevice(idb){
+  const urls={},mem={jobs:[],leaks:[]};let jobCb=null,leakCb=null,watchId=null,warned=false;
+  const run=(s,m,f)=>new Promise((res,rej)=>{if(!idb){res(null);return}const t=idb.transaction(s,m);const r=f(t.objectStore(s));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('AbortError'))});
+  const emitJobs=()=>jobCb&&jobCb([...mem.jobs]);
+  const emitLeaks=()=>leakCb&&leakCb(mem.leaks.filter(l=>l.jobId===watchId).sort((a,b)=>a.n-b.n));
+  const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  return {
+    async init(){if(!idb)return;mem.jobs=await run('jobs','readonly',s=>s.getAll())||[];mem.leaks=await run('leaks','readonly',s=>s.getAll())||[];
+      const keys=await run('photos','readonly',s=>s.getAllKeys())||[],vals=await run('photos','readonly',s=>s.getAll())||[];
+      keys.forEach((k,i)=>{const v=vals[i];try{urls[k]=URL.createObjectURL(v instanceof Blob?v:new Blob([v.buf],{type:v.type||'image/jpeg'}))}catch(e){}})},
+    jobs(cb){jobCb=cb;emitJobs()},
+    async saveJob(data,id){if(id){Object.assign(mem.jobs.find(j=>j.id===id),data)}else{id=uid('j');mem.jobs.push({id,...data})}
+      await run('jobs','readwrite',s=>s.put(mem.jobs.find(j=>j.id===id)));emitJobs();return id},
+    async delJob(id){for(const l of mem.leaks.filter(l=>l.jobId===id))await this.delLeak(l.id);mem.jobs=mem.jobs.filter(j=>j.id!==id);await run('jobs','readwrite',s=>s.delete(id));emitJobs()},
+    leaks(jid,cb){watchId=jid;leakCb=cb;emitLeaks();return()=>{leakCb=null}},
+    async saveLeak(id,data){if(id){Object.assign(mem.leaks.find(l=>l.id===id),data)}else{id=uid('l');mem.leaks.push({id,jobId:watchId,...data})}
+      await run('leaks','readwrite',s=>s.put(mem.leaks.find(l=>l.id===id)));emitLeaks()},
+    async delLeak(id){const l=mem.leaks.find(x=>x.id===id);for(const ph of l?.photos||[])await this.delPhoto(ph);mem.leaks=mem.leaks.filter(x=>x.id!==id);await run('leaks','readwrite',s=>s.delete(id));emitLeaks()},
+    // photos are stored as raw bytes, not Blobs: iPhone home-screen apps can't save Blobs to IndexedDB
+    async putPhoto(blob){const id=uid('p');urls[id]=URL.createObjectURL(blob);
+      try{const buf=blob.arrayBuffer?await blob.arrayBuffer():await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>no(f.error);f.readAsArrayBuffer(blob)});await run('photos','readwrite',s=>s.put({buf,type:blob.type||'image/jpeg'},id))}
+      catch(e){if(!warned){warned=true;banner('Photos show now but couldn’t be saved on this device ('+(e&&e.name||'storage error')+'). Download the report before closing.')}}
+      return {id,t:Date.now()}},
+    url:ph=>urls[ph.id]||'',
+    async delPhoto(ph){await run('photos','readwrite',s=>s.delete(ph.id))}
+  };
+}
+function makeCloud(db,assets){
+  return {
+    async init(){},
+    jobs(cb){db.collection('jobs').onSnapshot(s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),e=>banner('Could not load jobs: '+e.message))},
+    async saveJob(data,id){if(id){await db.doc('jobs/'+id).update(data);return id}return (await db.collection('jobs').add(data)).id},
+    async delJob(id){const s=await db.collection('jobs/'+id+'/leaks').get();for(const d of s.docs){for(const ph of d.data().photos||[])await this.delPhoto(ph);await db.doc('jobs/'+id+'/leaks/'+d.id).delete()}await db.doc('jobs/'+id).delete()},
+    leaks(jid,cb){return db.collection('jobs/'+jid+'/leaks').onSnapshot(s=>cb(s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.n-b.n)),e=>banner('Could not load leaks: '+e.message))},
+    async saveLeak(id,data){if(id)await db.doc('jobs/'+jobId+'/leaks/'+id).update(data);else await db.collection('jobs/'+jobId+'/leaks').add(data)},
+    async delLeak(id){const l=leaks.find(x=>x.id===id);await db.doc('jobs/'+jobId+'/leaks/'+id).delete();for(const ph of l?.photos||[])this.delPhoto(ph)},
+    async putPhoto(blob){if(!assets)throw new Error('photo storage unavailable');const r=await assets.upload(blob,{type:blob.type||'image/jpeg'});return {id:r.id,t:Date.now()}},
+    url:ph=>'/_blob/'+ph.id,
+    async delPhoto(ph){if(assets&&ph.id)assets.delete(ph.id).catch(()=>{})}
+  };
+}
+
+// ---------- main render ----------
+function render(){
+  const sel=$('#jobSel');
+  sel.innerHTML=jobs.length?jobs.map(j=>`<option value="${esc(j.id)}"${j.id===jobId?' selected':''}>${esc(j.name)}</option>`).join(''):'<option>No jobs yet</option>';
+  sel.disabled=!jobs.length;
+  const j=job(),app=$('#app');
+  $('#sub').textContent=j?.addr||'Log leaks from inside, map them on the roof';
+  if(!store)return;
+  if(!j){app.innerHTML=`<div class="card empty"><h2 style="font-size:30px;color:var(--ink)">Start with the building</h2><p>Tap the roof's corners on a satellite map to outline it. Then for each leak, snap photos and shoot two laser measurements off the walls. The app pins it on the roof.</p><button class="pri" id="first">Set up first job</button></div>`;$('#first').onclick=()=>openJob();return}
+  const ae=document.activeElement,focus=ae&&ae.id,fv=ae&&'value' in ae?ae.value:null;
+  const P=j.poly||[],W=P.length>2?walls(P):[];
+  const per=W.reduce((s,w)=>s+w.len,0);
+  app.innerHTML=`<div class="main">
+    <section class="mapbox" aria-label="Roof plan">
+      <div class="lh"><h2>${esc(j.name)}</h2><div class="row"><button id="editOutline">${P.length>2?'Outline':'Outline roof'}</button><button id="editJob">Edit</button></div></div>
+      <p class="mapmeta">${P.length>2?`${W.length} walls · ${Math.round(per)} ft around · ${leaks.length} leak${leaks.length===1?'':'s'}${j.anchor?' · GPS anchored':' · no GPS anchor'}`:'No roof outline yet'}</p>
+      ${pick?`<div class="pickbar"><span>Tap the wall leak ${esc(leaks.find(l=>l.id===pick.id)?.n)} is measured from</span><button id="pickX">Cancel</button></div>`:''}
+      ${P.length>2?(satReady(j)?'<div id="satSlot"></div>':planSVG(j,W)):`<div class="empty"><button class="pri" id="first">Outline the roof</button></div>`}
+      ${P.length>2&&L_&&j.anchor&&!sat.fail?`<div class="row" style="margin-top:8px"><button id="viewTog">${sat.on?'Plain plan view':'Satellite view'}</button></div>`:''}
+      ${(()=>{const l=!pick&&hi&&leaks.find(x=>x.id===hi);if(!l||P.length<3)return'';const p=leakPos(l,j);
+        return `<div class="pickbar" style="background:var(--ink);color:var(--bg);margin:10px 0 0"><span>Leak ${esc(l.n)}: ${p.err?esc(p.err):wallTxt(l,'d1','w1')+' and '+wallTxt(l,'d2','w2')}</span><span class="row"><button id="toCard">Details</button><button id="showAll">All leaks</button></span></div>`})()}
+      <div class="row" style="margin-top:12px"><button class="pri" id="addLeak">+ Add leak ${leaks.reduce((m,l)=>Math.max(m,l.n),0)+1}</button><button id="report">Report</button></div>
+    </section>
+    <section aria-label="Leaks">${leaks.length?leaks.map(l=>leakCard(l,j,W)).join(''):`<div class="card empty">No leaks logged yet. Tap <b>Add leak 1</b> when you find the first one.</div>`}</section>
+  </div>`;
+  const fe=focus&&document.getElementById(focus);if(fe){if(fv!=null&&fe.tagName!=='SELECT'&&fe.type!=='file')fe.value=fv;fe.focus()}
+  bind(j);
+  if($('#satSlot'))mountSat(j,W);
+  const vt=$('#viewTog');if(vt)vt.onclick=()=>{sat.on=!sat.on;sat.jobId=null;render()};
+}
+
+// ---------- satellite plan (live imagery behind outline, pins and measurements) ----------
+const sat={el:null,map:null,layer:null,jobId:null,lastHi:null,ok:false,fail:false,on:true};
+function satReady(j){return !!(L_&&sat.on&&!sat.fail&&j.anchor&&j.poly&&j.poly.length>2)}
+function mountSat(j,W){
+  if(!sat.el){sat.el=document.createElement('div');sat.el.id='satMap';sat.el.style.cssText='height:min(62vh,480px);border-radius:12px;position:relative;background:#20262c'}
+  $('#satSlot').replaceWith(sat.el);
+  if(!sat.map){
+    sat.map=L_.map(sat.el,mapOpts({maxZoom:22,zoomSnap:.5,attributionControl:true}));
+    addRot(sat.map,sat.el,()=>{const P=job()?.poly;return P&&P.length>1?{x:P[1].x-P[0].x,y:P[1].y-P[0].y}:null});
+    satLayer(sat.map,()=>{sat.ok=true});
+    sat.layer=L_.layerGroup().addTo(sat.map);sat.jobId=null;
+    setTimeout(()=>{if(!sat.ok&&sat.map){sat.fail=true;sat.map.remove();sat.map=null;sat.el=null;render()}},7000);
+  }
+  setTimeout(()=>sat.map&&sat.map.invalidateSize(),0);
+  const LL=p=>{const q=toLL(p,j);return [q.lat,q.lng]};
+  if(sat.jobId!==j.id){sat.map.fitBounds(j.poly.map(LL),{padding:[30,30],maxZoom:21});sat.jobId=j.id;sat.lastHi=null}
+  drawSat(j,W,LL);
+}
+function drawSat(j,W,LL){
+  const focusL=!pick&&hi?leaks.find(l=>l.id===hi):null;
+  drawOverlay(sat.map,sat.layer,j,W,LL,focusL,true,sat.lastHi!==hi);
+  sat.lastHi=focusL?hi:null;
+}
+function drawOverlay(m,g,j,W,LL,focusL,live,refit,only){
+  g.clearLayers();const fp=focusL?leakPos(focusL,j):null;
+  g.addLayer(L_.polygon(j.poly.map(LL),{color:'#f26a1b',weight:3,fillOpacity:.06,interactive:false}));
+  const xs=j.poly.map(p=>p.x),ys=j.poly.map(p=>p.y),span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys),1);
+  const hot=focusL&&!fp.err?[+focusL.w1,+focusL.w2]:[],pk=live&&pick;
+  W.forEach(w=>{
+    const line=L_.polyline([LL(w.a),LL(w.b)],{color:pk?'#f26a1b':'#ffb27a',weight:pk?18:(hot.includes(w.i)?7:0.1),opacity:pk?.55:(hot.includes(w.i)?1:0),interactive:!!pk});
+    if(pk)line.on('click',()=>pickWall(w.i));g.addLayer(line);
+    const lab=L_.marker(LL({x:w.mid.x-w.n.x*span*.05,y:w.mid.y-w.n.y*span*.05}),{interactive:!!pk,icon:L_.divIcon({className:'wl',html:letter(w.i),iconSize:[26,26]})});
+    if(pk)lab.on('click',()=>pickWall(w.i));g.addLayer(lab);
+  });
+  if(focusL&&!fp.err){
+    [['d1','w1'],['d2','w2']].forEach(([dk,wk])=>{const w=W[+focusL[wk]],d=parseFloat(focusL[dk]);if(!w)return;
+      const f={x:fp.x-w.n.x*d,y:fp.y-w.n.y*d},mid={x:(fp.x+f.x)/2,y:(fp.y+f.y)/2};
+      g.addLayer(L_.polyline([LL(f),LL(fp)],{color:'#fff',weight:3,dashArray:'8 6',interactive:false}));
+      g.addLayer(L_.circleMarker(LL(f),{radius:5,color:'#fff',fillColor:'#1b2026',fillOpacity:1,weight:2,interactive:false}));
+      g.addLayer(L_.marker(LL(mid),{interactive:false,icon:L_.divIcon({className:'',html:`<span class="dl">${esc(d+' ft · wall '+letter(w.i))}</span>`,iconSize:[0,0]})}));
+    });
+    if(refit){const pts=[LL(fp)];[['d1','w1'],['d2','w2']].forEach(([dk,wk])=>{const w=W[+focusL[wk]],d=parseFloat(focusL[dk]);if(w)pts.push(LL({x:fp.x-w.n.x*d,y:fp.y-w.n.y*d}))});
+      m.fitBounds(pts,{padding:[50,50],maxZoom:21});}
+  }
+  (only?leaks.filter(l=>l.id===only):leaks).forEach(l=>{const p=leakPos(l,j);if(p.err)return;
+    const mk=L_.marker(LL(p),{interactive:!!live,icon:L_.divIcon({className:'vx pinx'+(focusL&&focusL.id!==l.id?' dim':''),html:esc(l.n),iconSize:[32,32]})});
+    if(live)mk.on('click',()=>{if(pick)return;hi=hi===l.id?null:l.id;render()});g.addLayer(mk)});
+}
+async function pickWall(i){if(!pick)return;const p=pick;pick=null;
+  await store.saveLeak(p.id,{['w'+p.slot]:i});toast('Wall '+letter(i)+' set');hi=p.id;render();document.getElementById('card-'+p.id)?.scrollIntoView({behavior:'smooth',block:'center'})}
+
+function dims(l,j,W,X,Y,fs,c){
+  const p=leakPos(l,j);if(p.err)return '';
+  return [['d1','w1'],['d2','w2']].map(([dk,wk])=>{const w=W[+l[wk]],d=parseFloat(l[dk]);if(!w)return'';
+    const f={x:p.x-w.n.x*d,y:p.y-w.n.y*d},m={x:(p.x+f.x)/2,y:(p.y+f.y)/2},t=`${d} ft · ${letter(w.i)}`,tw=fs*1.05*t.length*.27+fs*.5;
+    return `<line x1="${X(w.a.x)}" y1="${Y(w.a.y)}" x2="${X(w.b.x)}" y2="${Y(w.b.y)}" stroke="${c.acc}" stroke-width="${fs*.25}" stroke-linecap="round"/>
+    <line x1="${X(f.x)}" y1="${Y(f.y)}" x2="${X(p.x)}" y2="${Y(p.y)}" stroke="${c.ink}" stroke-width="${fs*.09}" stroke-dasharray="${fs*.35} ${fs*.2}"/>
+    <circle cx="${X(f.x)}" cy="${Y(f.y)}" r="${fs*.18}" fill="${c.ink}"/>
+    <rect x="${(+X(m.x)-tw).toFixed(2)}" y="${(+Y(m.y)-fs*.75).toFixed(2)}" width="${(tw*2).toFixed(2)}" height="${(fs*1.5).toFixed(2)}" rx="${fs*.3}" fill="${c.ink}"/>
+    <text x="${X(m.x)}" y="${Y(m.y)}" dy=".35em" text-anchor="middle" font-size="${fs*1.05}" font-weight="700" fill="${c.bg}" font-family="Barlow Condensed,sans-serif">${esc(t)}</text>`}).join('');
+}
+function planSVG(j,W,forReport,only){
+  const P=j.poly;const xs=P.map(p=>p.x),ys=P.map(p=>p.y);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
+  const span=Math.max(maxx-minx,maxy-miny,1),pad=span*.12,fs=span*.045;
+  const X=x=>(x-minx+pad).toFixed(2),Y=y=>(maxy-y+pad).toFixed(2);
+  const c=forReport?{acc:'#f26a1b',deck:'#2a3138',roof:'#fff',line:'#cfd5db',mute:'#5d6670',ink:'#1b2026',bg:'#fff'}:{acc:'var(--acc)',deck:'var(--deck)',roof:'var(--roof)',line:'var(--line)',mute:'var(--mute)',ink:'var(--ink)',bg:'var(--bg)'};
+  const focusL=only?leaks.find(l=>l.id===only):(!pick&&hi?leaks.find(l=>l.id===hi):null);
+  const poly=P.map(p=>X(p.x)+','+Y(p.y)).join(' ');
+  const wl=W.map(w=>{const lx=w.mid.x-w.n.x*fs*1.1,ly=w.mid.y-w.n.y*fs*1.1;
+    return `<g class="wall" data-w="${w.i}"><line x1="${X(w.a.x)}" y1="${Y(w.a.y)}" x2="${X(w.b.x)}" y2="${Y(w.b.y)}" stroke="${pick?c.acc:'transparent'}" stroke-opacity="${pick?.35:0}" stroke-width="${fs*1.2}" stroke-linecap="round"/>
+    <circle cx="${X(lx)}" cy="${Y(ly)}" r="${fs*.75}" fill="${c.ink}"/><text x="${X(lx)}" y="${Y(ly)}" dy=".35em" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${forReport?'#fff':'var(--bg)'}" font-family="Barlow Condensed,sans-serif">${letter(w.i)}</text></g>`}).join('');
+  const pins=(only?leaks.filter(l=>l.id===only):leaks).map(l=>{const p=leakPos(l,j);if(p.err)return'';const r=fs*.95,dim=focusL&&focusL.id!==l.id?' opacity=".35"':'';
+    return `<g class="pin" data-id="${esc(l.id)}" style="cursor:pointer"${dim}><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${r*1.5}" fill="${c.acc}" opacity=".2"/><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${r}" fill="${c.acc}" stroke="#fff" stroke-width="${r*.18}"/><text x="${X(p.x)}" y="${Y(p.y)}" dy=".35em" text-anchor="middle" font-size="${r*1.1}" font-weight="700" fill="#fff">${esc(l.n)}</text></g>`}).join('');
+  const w=(maxx-minx+pad*2).toFixed(2),h=(maxy-miny+pad*2).toFixed(2);
+  return `<svg id="plan" viewBox="0 0 ${w} ${h}" role="img" aria-label="Roof plan with labeled walls and leak pins" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="${poly}" fill="${c.deck}" stroke="${c.deck}" stroke-width="${fs*.8}" stroke-linejoin="round"/>
+    <polygon points="${poly}" fill="${c.roof}" stroke="${c.line}" stroke-width="${fs*.08}"/>
+    <g font-size="${fs*.8}" font-weight="700" fill="${c.mute}" font-family="Barlow Condensed,sans-serif" text-anchor="end"><text x="${(+w-fs*.3).toFixed(2)}" y="${(fs*1.1).toFixed(2)}">↑ N</text></g>
+    ${wl}${focusL?dims(focusL,j,W,X,Y,fs,c):''}${pins}</svg>`;
+}
+
+function leakCard(l,j,W){
+  const p=leakPos(l,j),ll=toLL(p,j),id=esc(l.id);
+  const shots=(l.photos||[]).map((ph,i)=>`<div class="shot"><img src="${esc(store.url(ph))}" alt="Leak ${esc(l.n)} photo ${i+1}" loading="lazy"><small>${esc(stamp(ph.t))}</small><button aria-label="Remove photo" data-rm="${i}" data-l="${id}">×</button></div>`).join('');
+  const wsel=(k,v)=>`<select id="${k}-${id}" data-l="${id}" data-k="${k}" aria-label="Wall">${W.length?W.map(w=>`<option value="${w.i}"${+v===w.i?' selected':''}>wall ${letter(w.i)} (${Math.round(w.len)} ft)</option>`).join(''):'<option>no outline</option>'}</select>`;
+  const row=(dk,wk,slot)=>`<div class="mf"><input id="${dk}-${id}" data-l="${id}" data-k="${dk}" type="number" inputmode="decimal" step="any" placeholder="Feet" aria-label="Feet" value="${esc(l[dk]??'')}"><span>ft from</span>${wsel(wk,l[wk])}<button data-pick="${id}" data-slot="${slot}"${W.length?'':' disabled'}>Tap on plan</button></div>`;
+  return `<article class="card${hi===l.id?' hi':''}" id="card-${id}">
+    <div class="lh"><h3><span class="num">${esc(l.n)}</span>Leak ${esc(l.n)}</h3>
+      <div class="row">${p.err?'':`<button data-show="${id}">Show on roof</button>`}<button data-lib="${id}" aria-label="Add photos from library for leak ${esc(l.n)}">Library</button><button class="pri" data-cam="${id}" aria-label="Take photos for leak ${esc(l.n)}">Camera</button></div></div>
+    <div class="shots">${shots||'<span class="note" style="padding:8px 0">No photos yet. Camera opens your phone camera; Library picks photos you already took.</span>'}</div>
+    <div class="meas">${row('d1','w1',1)}${row('d2','w2',2)}</div>
+    <label>Notes<textarea id="note-${id}" data-l="${id}" data-k="note" placeholder="What you see: drip at deck seam, wet insulation, near RTU-3…">${esc(l.note||'')}</textarea></label>
+    <div class="coord">${p.err?`<span>${esc(p.err)}.</span>`:`<span>Pinned on the roof plan.</span>${p.out?'<span class="w">Lands outside the outline. Check the walls and distances.</span>':''}`}
+      ${ll?`<span><b>${ll.lat}, ${ll.lng}</b></span><a href="https://earth.google.com/web/search/${ll.lat},${ll.lng}" target="_blank" rel="noopener">Google Earth</a><a href="https://www.google.com/maps/search/?api=1&query=${ll.lat},${ll.lng}" target="_blank" rel="noopener">Maps</a>`:''}</div>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><span class="status">Logged ${esc(stamp(l.t))}</span><button data-del="${id}">Delete leak</button></div>
+  </article>`;
+}
+
+function bind(j){
+  $('#editJob').onclick=()=>openJob(j);
+  $('#editOutline').onclick=()=>openEditor(j);
+  const f=$('#first');if(f)f.onclick=()=>openEditor(j);
+  $('#addLeak').onclick=async()=>{const n=leaks.reduce((m,l)=>Math.max(m,l.n),0)+1;
+    try{await store.saveLeak(null,{n,t:Date.now(),photos:[],note:'',d1:'',w1:0,d2:'',w2:1});toast('Leak '+n+' added')}catch(e){toast('Could not add: '+(e.message||e))}};
+  $('#report').onclick=openReport;
+  const px=$('#pickX');if(px)px.onclick=()=>{pick=null;render()};
+  document.querySelectorAll('.pin').forEach(g=>g.onclick=()=>{if(pick)return;hi=hi===g.dataset.id?null:g.dataset.id;render()});
+  const tc=$('#toCard');if(tc)tc.onclick=()=>document.getElementById('card-'+hi)?.scrollIntoView({behavior:'smooth',block:'center'});
+  const sa=$('#showAll');if(sa)sa.onclick=()=>{hi=null;render()};
+  document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{hi=b.dataset.show;pick=null;render();$('.mapbox').scrollIntoView({behavior:'smooth',block:'start'})});
+  document.querySelectorAll('.wall').forEach(g=>g.onclick=()=>pickWall(+g.dataset.w));
+  document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{pick={id:b.dataset.pick,slot:+b.dataset.slot};render();$('.mapbox').scrollIntoView({behavior:'smooth',block:'start'})});
+  document.querySelectorAll('[data-k]').forEach(el=>{
+    el.onchange=async()=>{const l=leaks.find(x=>x.id===el.dataset.l);if(!l)return;let v=el.value;if(el.dataset.k[0]==='w')v=+v;if(l[el.dataset.k]===v)return;
+      try{await store.saveLeak(l.id,{[el.dataset.k]:v})}catch(e){toast('Not saved: '+(e.message||e))}};
+  });
+  document.querySelectorAll('[data-cam],[data-lib]').forEach(b=>b.onclick=()=>{camFor=b.dataset.cam||b.dataset.lib;(b.dataset.cam?$('#camIn'):$('#libIn')).click()});
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{
+    const l=leaks.find(x=>x.id===b.dataset.l);if(!l)return;
+    if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='?';b.setAttribute('aria-label','Tap again to remove');setTimeout(()=>{b.dataset.armed='';b.textContent='×'},2500);return}
+    const ph=[...(l.photos||[])];const [gone]=ph.splice(+b.dataset.rm,1);
+    await store.saveLeak(l.id,{photos:ph});if(gone)store.delPhoto(gone)});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to delete';setTimeout(()=>{b.dataset.armed='';b.textContent='Delete leak'},3000);return}
+    await store.delLeak(b.dataset.del);toast('Leak deleted')});
+}
+
+// one pair of file pickers that lives outside the redrawn list, so a redraw while the camera is open can't drop the photos
+let camFor=null;
+['#camIn','#libIn'].forEach(s=>{const inp=$(s);inp.addEventListener('change',()=>{const files=[...inp.files],id=camFor;inp.value='';if(id&&files.length)addPhotos(id,files)})});
+async function shrink(file){
+  try{const bmp=await createImageBitmap(file);const s=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.82));
+  }catch(e){return file}
+}
+async function addPhotos(lid,files){
+  if(!files.length)return;
+  toast('Saving '+files.length+' photo'+(files.length>1?'s':'')+'…');
+  const added=[];
+  for(const f of files){try{added.push(await store.putPhoto(await shrink(f)))}catch(e){toast('Photo failed: '+(e.message||e.code||e))}}
+  const l=leaks.find(x=>x.id===lid);if(!l||!added.length)return;
+  try{await store.saveLeak(lid,{photos:[...(l.photos||[]),...added]});toast(added.length+' photo'+(added.length>1?'s':'')+' added to leak '+l.n)}catch(e){toast('Not saved: '+(e.message||e))}
+}
+
+// ---------- job dialog ----------
+let editing=null;
+function openJob(j){
+  editing=j||null;$('#jobDlgT').textContent=j?'Edit job':'New job';
+  $('#jName').value=j?.name||'';$('#jAddr').value=j?.addr||'';$('#jDel').hidden=!j;$('#jDel').textContent='Delete job';$('#jDel').dataset.armed='';
+  $('#jobDlg').showModal();
+}
+$('#jCancel').onclick=()=>$('#jobDlg').close();
+$('#jobForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const data={name:$('#jName').value.trim(),addr:$('#jAddr').value.trim()};
+  if(!data.name){toast('Give the job a name');return}
+  try{const isNew=!editing;if(isNew)data.created=Date.now();const id=await store.saveJob(data,editing?.id);$('#jobDlg').close();
+    if(isNew){jobId=id;rememberJob();watchLeaks();openEditor({id,...data})}else toast('Saved')}catch(e){toast('Not saved: '+(e.message||e))}
+});
+$('#jDel').onclick=async()=>{const b=$('#jDel');
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again: deletes all leaks';return}
+  const id=editing.id;$('#jobDlg').close();await store.delJob(id);jobId=null;toast('Job deleted');pickJob()};
+$('#newJob').onclick=()=>openJob();
+$('#setBtn').onclick=()=>{$('#setSrc').value=imgSrc();$('#setKey').value=ls.get('lm-gkey')||'';
+  $('#setMsg').textContent=GKEY_BUILTIN&&!ls.get('lm-gkey')?'A Google key is built into this copy, so you can leave the box empty.':'Without a key, the app uses Esri’s pictures.';$('#setDlg').showModal()};
+$('#setCancel').onclick=()=>$('#setDlg').close();
+$('#setTest').onclick=async()=>{const k=$('#setKey').value.trim()||GKEY_BUILTIN;if(!k){$('#setMsg').textContent='Paste a key first.';return}
+  $('#setMsg').textContent='Testing…';try{await googleSession(k,true);$('#setMsg').textContent='The key works. Save, and Google pictures load from now on.'}catch(e){$('#setMsg').textContent='Didn’t work: '+(e.message||e)}};
+$('#setForm').addEventListener('submit',ev=>{ev.preventDefault();ls.set('lm-src',$('#setSrc').value);ls.set('lm-gkey',$('#setKey').value.trim()||null);ls.set('lm-gsess',null);
+  $('#setDlg').close();if(sat.map){sat.map.remove();sat.map=null;sat.el=null;sat.ok=false;sat.fail=false}render();toast('Map settings saved')});
+$('#jobSel').onchange=e=>{jobId=e.target.value;hi=null;pick=null;rememberJob();watchLeaks()};
+function rememberJob(){try{localStorage.setItem('lm-job',jobId)}catch(_){}}
+
+// ---------- outline editor ----------
+let ed=null; // {job, mode, map, pts:[latlng], layer, img:{w,h}, tilesOK}
+function openEditor(j){
+  ed={job:j,pts:[],mode:'sat',sel:null};ed0addr='';$('#ocrMsg').hidden=true;
+  $('#ed').hidden=false;document.body.style.overflow='hidden';
+  $('#q').value=j.addr||'';$('#sA').value='';$('#sLL').value='';
+  const P=j.poly||[];
+  if(j.src==='shot'){ed.mode='shot';toast('Choose the screenshot again to retrace, or switch to Satellite')}
+  else if(j.src==='rect'&&j.rect){ed.mode='rect';$('#rLen').value=j.rect.len;$('#rDep').value=j.rect.dep;$('#rRot').value=j.rect.rot||0;$('#rLL').value=j.anchor?j.anchor.lat+', '+j.anchor.lng:''}
+  else if(P.length>2&&j.anchor){ed.pts=P.map(p=>({lat:j.anchor.lat+p.y*FT/MLAT,lng:j.anchor.lng+p.x*FT/(MLAT*Math.cos(j.anchor.lat*Math.PI/180))}))}
+  if(!L_&&ed.mode!=='rect'){ed.mode='rect';toast('Map tools didn’t load, so use Rectangle for now')}
+  setMode(ed.mode);
+}
+function closeEditor(){if(ed?.map)ed.map.remove();ed=null;$('#ed').hidden=true;document.body.style.overflow=''}
+$('#edClose').onclick=closeEditor;
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{if(!ed)return;if(b.dataset.mode!==ed.mode){ed.pts=[];}setMode(b.dataset.mode)});
+function setMode(m){
+  ed.mode=m;document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('on',b.dataset.mode===m);b.setAttribute('aria-selected',b.dataset.mode===m)});
+  $('#barSat').hidden=m!=='sat';$('#barShot').hidden=m!=='shot';$('#mapEl').hidden=m==='rect';$('#edRect').hidden=m!=='rect';$('#shotScale').hidden=m!=='shot';
+  $('#edUndo').hidden=$('#edClear').hidden=$('#edSq').hidden=m==='rect';$('#edAuto').hidden=m!=='sat';ed.auto=false;$('#edAuto').classList.remove('on');
+  if(ed.map){ed.map.remove();ed.map=null}
+  $('#mapEl').innerHTML='';
+  if(m==='sat')initSat();
+  else if(m==='shot'){$('#mapEl').innerHTML='<div class="mapmsg">Choose a screenshot of the roof, then tap each corner in order around the building.</div>';$('#geOpen').href=geHref();findCenter();syncWallSel()}
+  info();
+}
+function mapMsg(t){let d=$('#mapEl .mapmsg');if(!t){d&&d.remove();return}if(!d){d=document.createElement('div');d.className='mapmsg';$('#mapEl').appendChild(d)}d.textContent=t}
+function initSat(){
+  const map=L_.map('mapEl',mapOpts({zoomControl:true,maxZoom:22,attributionControl:true})).setView([39.5,-98.35],4);
+  ed.map=map;let loaded=0;
+  addRot(map,$('#mapEl'),()=>ed.pts.length>1?fromLL(ed.pts[1],ed.pts[0]):null);
+  satLayer(map,()=>{loaded++;mapMsg('')});
+  setTimeout(()=>{if(ed&&ed.map===map&&!loaded)mapMsg('Satellite pictures can’t load here. Inside the Claude app, outside images are blocked, so use Screenshot. Your GitHub Pages copy shows the live satellite map.')},7000);
+  ed.layer=L_.layerGroup().addTo(map);
+  map.on('click',e=>mapTap(e.latlng));
+  setTimeout(()=>map.invalidateSize(),50);
+  if(ed.pts.length>2){map.fitBounds(L_.latLngBounds(ed.pts),{padding:[40,40]})}
+  else{const ll=parseLL($('#q').value);if(ll)map.setView([ll.lat,ll.lng],19);else if($('#q').value.trim())find();}
+  draw();
+}
+function draw(){
+  if(!ed?.map)return;ed.layer.clearLayers();const pts=ed.pts;
+  if(pts.length>1)ed.layer.addLayer(L_.polygon(pts,{color:'#f26a1b',weight:3,fillOpacity:.15,interactive:false}));
+  if(pts.length>1)pts.forEach((p,i)=>{if(i===pts.length-1&&pts.length<3)return;const q=pts[(i+1)%pts.length];
+    const mid=L_.latLng((p.lat+q.lat)/2,(p.lng+q.lng)/2);
+    const wm=L_.marker(mid,{icon:L_.divIcon({className:'wl',html:letter(i),iconSize:[30,30]})});
+    wm.on('click',()=>{pts.splice(i+1,0,mid);ed.sel=i+1;draw()});ed.layer.addLayer(wm)});
+  pts.forEach((p,i)=>{const m=L_.marker(p,{draggable:true,icon:L_.divIcon({className:'vx'+(ed.sel===i?' sel':''),html:String(i+1),iconSize:[34,34]})});
+    m.on('click',()=>{ed.sel=ed.sel===i?null:i;draw()});
+    m.on('drag',e=>{pts[i]=e.target.getLatLng();const pg=ed.layer.getLayers().find(x=>x instanceof L_.Polygon);pg&&pg.setLatLngs(pts)});
+    m.on('dragend',()=>{ed.sel=null;draw()});ed.layer.addLayer(m)});
+  $('#edDelPt').hidden=ed.sel==null;
+  if(ed.mode==='shot')syncWallSel();
+  info();
+}
+function mapTap(latlng){
+  if(ed.auto){ed.auto=false;$('#edAuto').classList.remove('on');autoOutline(latlng,true);return}
+  if(ed.sel!=null&&ed.pts[ed.sel]){ed.pts[ed.sel]=latlng;ed.sel=null}else ed.pts.push(latlng);draw()}
+
+// ----- outline helpers: local feet <-> editor points -----
+function toLocal(pts){const a=pts[0];return ed.mode==='sat'?pts.map(p=>fromLL(p,a)):pts.map(p=>({x:p.lng-a.lng,y:p.lat-a.lat}))}
+function fromLocal(P,a){return ed.mode==='sat'?P.map(p=>L_.latLng(a.lat+p.y*FT/MLAT,a.lng+p.x*FT/(MLAT*Math.cos(a.lat*Math.PI/180)))):P.map(p=>L_.latLng(a.lat+p.y,a.lng+p.x))}
+function tidy(P,tolDeg=4){ // drop near-duplicate and near-straight corners
+  let out=[...P],changed=true;
+  while(changed&&out.length>3){changed=false;
+    for(let i=0;i<out.length;i++){const a=out[(i-1+out.length)%out.length],b=out[i],c=out[(i+1)%out.length];
+      const l1=Math.hypot(b.x-a.x,b.y-a.y),l2=Math.hypot(c.x-b.x,c.y-b.y);
+      const turn=Math.abs(Math.atan2((b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x),(b.x-a.x)*(c.x-b.x)+(b.y-a.y)*(c.y-b.y)))*180/Math.PI;
+      if(l1<0.5||l2<0.5||turn<tolDeg){out.splice(i,1);changed=true;break}}}
+  return out;
+}
+function orient(P){ // clockwise, starting at the north-west corner, so wall A is usually the north wall
+  let Q=area(P)>0?[...P].reverse():[...P];
+  let k=0,best=Infinity;Q.forEach((p,i)=>{const s=p.x-p.y;if(s<best){best=s;k=i}});
+  return Q.slice(k).concat(Q.slice(0,k));
+}
+function squareUp(P){
+  const n=P.length;if(n<3)return P;
+  let C=0,S=0;const E=P.map((p,i)=>{const q=P[(i+1)%n],dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);C+=len*Math.cos(4*ang);S+=len*Math.sin(4*ang);return {p,q,len,ang}});
+  const th=Math.atan2(S,C)/4,tol=14*Math.PI/180,span=Math.max(...E.map(e=>e.len));
+  let lines=E.map((e,i)=>{let r=((e.ang-th)%(Math.PI/2)+Math.PI/2)%(Math.PI/2);if(r>Math.PI/4)r-=Math.PI/2;const a=Math.abs(r)<=tol?e.ang-r:e.ang;
+    return {m:{x:(e.p.x+e.q.x)/2,y:(e.p.y+e.q.y)/2},u:{x:Math.cos(a),y:Math.sin(a)},len:e.len,v0:i}});
+  // merge neighbouring pieces of the same wall into one straight line
+  const par=(A,B)=>Math.abs(A.u.x*B.u.y-A.u.y*B.u.x)<1e-3&&(A.u.x*B.u.x+A.u.y*B.u.y)>0;
+  for(let k=0;k<lines.length&&lines.length>3;){const A=lines[k],B=lines[(k+1)%lines.length];
+    if(lines.length>3&&par(A,B)){const w=A.len+B.len;A.m={x:(A.m.x*A.len+B.m.x*B.len)/w,y:(A.m.y*A.len+B.m.y*B.len)/w};A.len=w;
+      const j=(k+1)%lines.length;lines.splice(j,1);if(j<k)k--;}else k++}
+  const m=lines.length;
+  const out=lines.map((B,i)=>{const A=lines[(i-1+m)%m],orig=P[B.v0],den=A.u.x*B.u.y-A.u.y*B.u.x;
+    if(Math.abs(den)<1e-3){const t=(orig.x-B.m.x)*B.u.x+(orig.y-B.m.y)*B.u.y;return {x:B.m.x+B.u.x*t,y:B.m.y+B.u.y*t}}
+    const t=((B.m.x-A.m.x)*B.u.y-(B.m.y-A.m.y)*B.u.x)/den,v={x:A.m.x+A.u.x*t,y:A.m.y+A.u.y*t};
+    return Math.hypot(v.x-orig.x,v.y-orig.y)>span*.5?orig:v});
+  return tidy(out,2);
+}
+const KYB='https://kygisserver.ky.gov/arcgis/rest/services/WGS84WM_Services/Ky_ORNL_Building_Footprints_WGS84WM/MapServer/0/query';
+async function footprint(ll){
+  const ringOf=g=>g?.type==='Polygon'?g.coordinates[0]:g?.type==='MultiPolygon'?g.coordinates.sort((a,b)=>b[0].length-a[0].length)[0][0]:null;
+  try{const d=await getJSON(`${KYB}?geometry=${ll.lng},${ll.lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=SQFEET&returnGeometry=true&outSR=4326&f=geojson`);
+    const r=ringOf(d.features?.[0]?.geometry);if(r)return {ring:r,src:'Kentucky building records (ORNL)'}}catch(e){}
+  try{const q=`[out:json][timeout:12];way(around:40,${ll.lat},${ll.lng})[building];out geom;`;
+    const d=await getJSON('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q));
+    const ways=(d.elements||[]).filter(w=>w.geometry&&w.geometry.length>3).map(w=>w.geometry.map(g=>[g.lon,g.lat]));
+    const a={lat:ll.lat,lng:ll.lng},hit=ways.find(r=>inside(r.map(c=>fromLL({lat:c[1],lng:c[0]},a)),{x:0,y:0}))||ways[0];
+    if(hit)return {ring:hit,src:'OpenStreetMap'}}catch(e){}
+  return null;
+}
+async function autoOutline(ll,loud){
+  if(ed?.mode!=='sat'){toast('Auto outline works on the satellite map');return}
+  if(loud)toast('Looking up the building outline…');
+  const f=await footprint(ll);if(!ed)return;
+  if(!f){if(loud)toast('No outline on record for that spot. Tap the corners instead, then use Square corners.');return}
+  let r=f.ring;if(r.length>1&&r[0][0]===r[r.length-1][0]&&r[0][1]===r[r.length-1][1])r=r.slice(0,-1);
+  const a={lat:r[0][1],lng:r[0][0]},P=orient(tidy(r.map(c=>fromLL({lat:c[1],lng:c[0]},a))));
+  if(P.length<3){if(loud)toast('That outline came back incomplete. Tap the corners instead.');return}
+  ed.pts=fromLocal(P,a);ed.sel=null;draw();
+  ed.map.fitBounds(L_.latLngBounds(ed.pts),{padding:[40,40],maxZoom:21});
+  toast('Outline from '+f.src+'. Check the corners against the photo.');
+}
+$('#edAuto').onclick=()=>{if(!ed)return;if(ed.mode!=='sat'){toast('Switch to Satellite for auto outline');return}
+  ed.auto=!ed.auto;$('#edAuto').classList.toggle('on',ed.auto);if(ed.auto)$('#edInfo').textContent='Tap anywhere on the roof to pull in its outline.';else info()};
+$('#edSq').onclick=()=>{if(!ed||ed.pts.length<3){toast('Tap at least 3 corners first');return}
+  const a=ed.mode==='sat'?{lat:ed.pts[0].lat,lng:ed.pts[0].lng}:{lat:ed.pts[0].lat,lng:ed.pts[0].lng};
+  const before=ed.pts.length,P=squareUp(toLocal(ed.pts));ed.pts=fromLocal(P,a);ed.sel=null;draw();
+  toast('Corners squared'+(P.length<before?', '+(before-P.length)+' extra point'+(before-P.length>1?'s':'')+' removed':''))};
+function edPoly(){ // returns {poly, anchor, err}
+  if(!ed)return {err:'x'};
+  if(ed.mode==='sat'){if(ed.pts.length<3)return {err:'Tap at least 3 corners'};const a={lat:ed.pts[0].lat,lng:ed.pts[0].lng};return {poly:ed.pts.map(p=>fromLL(p,a)),anchor:{lat:+a.lat.toFixed(7),lng:+a.lng.toFixed(7)}}}
+  if(ed.mode==='shot'){if(ed.pts.length<3)return {err:'Tap at least 3 corners'};const A=parseFloat($('#sA').value),wi=Math.min(+$('#sW').value||0,ed.pts.length-1);
+    const p0=ed.pts[0],a=ed.pts[wi],b=ed.pts[(wi+1)%ed.pts.length],px=Math.hypot(b.lng-a.lng,b.lat-a.lat);if(!(A>0))return {err:'Enter the measured wall length to set the scale'};
+    const s=A/px,anc=parseLL($('#sLL').value);if($('#sLL').value.trim()&&!anc)return {err:'Corner 1 should look like 38.25, -85.75'};
+    const poly=ed.pts.map(p=>({x:(p.lng-p0.lng)*s,y:(p.lat-p0.lat)*s}));
+    if(!anc&&ed.center){ // no corner coordinates: put the outline's middle on the address point (close, not exact)
+      const cx=poly.reduce((t,p)=>t+p.x,0)/poly.length,cy=poly.reduce((t,p)=>t+p.y,0)/poly.length,c=ed.center;
+      return {poly,anchor:{lat:+(c.lat-cy*FT/MLAT).toFixed(7),lng:+(c.lng-cx*FT/(MLAT*Math.cos(c.lat*Math.PI/180))).toFixed(7)},approx:true}}
+    return {poly,anchor:anc}}
+  const len=+$('#rLen').value,dep=+$('#rDep').value,r=(+$('#rRot').value||0)*Math.PI/180,anc=parseLL($('#rLL').value);
+  if(!(len>0&&dep>0))return {err:'Enter length and depth'};if($('#rLL').value.trim()&&!anc)return {err:'Coordinates should look like 38.25, -85.75'};
+  const C=[[0,0],[len,0],[len,dep],[0,dep]].map(([u,v])=>({x:u*Math.cos(r)-v*Math.sin(r),y:-u*Math.sin(r)-v*Math.cos(r)}));
+  return {poly:C,anchor:anc,rect:{len,dep,rot:+$('#rRot').value||0}};
+}
+function info(){
+  if(!ed)return;const t=$('#edInfo');
+  if(ed.mode==='rect'){t.textContent='Quick option for a plain rectangle building.';return}
+  const n=ed.pts.length;if(!n){t.textContent='Tap each roof corner in order around the building.';return}
+  if(ed.sel!=null){t.textContent='Corner '+(ed.sel+1)+' selected. Tap the map where it belongs, or tap the number again to cancel.';return}
+  const r=edPoly();
+  if(r.poly){const W=walls(r.poly);t.textContent=W.map(w=>letter(w.i)+' '+Math.round(w.len)+' ft').join(' · ')+'. To fix a corner, tap its number, then tap where it goes. Tap a wall letter to add a corner there.'}
+  else t.textContent=n+' corner'+(n>1?'s':'')+' tapped. '+(r.err||'');
+}
+['#sA','#sLL','#sW'].forEach(s=>$(s).addEventListener('input',info));
+$('#edUndo').onclick=()=>{if(ed?.pts.length){ed.pts.pop();ed.sel=null;draw()}};
+$('#edClear').onclick=()=>{if(ed){ed.pts=[];ed.sel=null;draw()}};
+$('#edDelPt').onclick=()=>{if(ed&&ed.sel!=null){ed.pts.splice(ed.sel,1);ed.sel=null;draw()}};
+$('#edDone').onclick=async()=>{
+  const r=edPoly();if(r.err){toast(r.err);return}
+  if(Math.abs(area(r.poly))<1){toast('That outline has no area');return}
+  const data={poly:r.poly.map(p=>({x:+p.x.toFixed(2),y:+p.y.toFixed(2)})),anchor:r.anchor||null,src:ed.mode,rect:r.rect||null};
+  const j=ed.job,needAddr=!j.addr&&r.anchor&&ed.mode==='sat';
+  try{await store.saveJob(data,j.id);closeEditor();toast(r.approx?'Outline saved. GPS points are approximate, from the address. Add corner 1 coordinates for exact.':'Roof outline saved');if(needAddr)fillAddress(j.id,r.anchor)}catch(e){toast('Not saved: '+(e.message||e))}
+};
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+async function fillAddress(id,a){
+  let s='';
+  if(ed0addr)s=ed0addr;
+  if(!s)try{const d=await getJSON(`${GEO}reverseGeocode?location=${a.lng},${a.lat}&f=json&featureTypes=PointAddress,StreetAddress`);s=d.address?.LongLabel||d.address?.Match_addr||''}catch(e){}
+  if(!s)try{const d=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${a.lat}&lon=${a.lng}&zoom=18`);s=d.display_name||''}catch(e){}
+  if(s){await store.saveJob({addr:s},id);toast('Address filled in')}
+}
+let ed0addr='',sugT=null,sugN=0;
+const near=()=>{const c=ed?.map?.getCenter?.();return c&&ed.map.getZoom()>8?`&location=${c.lng},${c.lat}`:''};
+function goTo(lat,lng,label){if(!ed?.map)return;ed.center={lat,lng};ed.map.setView([lat,lng],19);if(label)ed0addr=label;hideSug();
+  if(ed.mode==='sat'&&!ed.pts.length)autoOutline({lat,lng},false)}
+function hideSug(){$('#sug').hidden=true;$('#q').setAttribute('aria-expanded','false')}
+async function suggest(){
+  const q=$('#q').value.trim(),n=++sugN;if(q.length<3||parseLL(q)){hideSug();return}
+  try{const d=await getJSON(`${GEO}suggest?f=json&maxSuggestions=6&countryCode=USA&text=${encodeURIComponent(q)}${near()}`);if(n!==sugN)return;
+    const list=(d.suggestions||[]).filter(s=>!s.isCollection);if(!list.length){hideSug();return}
+    const ul=$('#sug');ul.innerHTML='';list.forEach(s=>{const li=document.createElement('li');li.textContent=s.text;li.tabIndex=0;li.setAttribute('role','option');
+      const go=async()=>{hideSug();$('#q').value=s.text;try{const c=(await getJSON(`${GEO}findAddressCandidates?f=json&maxLocations=1&outFields=Match_addr&SingleLine=${encodeURIComponent(s.text)}&magicKey=${encodeURIComponent(s.magicKey)}`)).candidates?.[0];
+        if(c)goTo(c.location.y,c.location.x,c.address);else find()}catch(e){find()}};
+      li.onclick=go;li.onkeydown=e=>{if(e.key==='Enter')go()};ul.appendChild(li)});
+    ul.hidden=false;$('#q').setAttribute('aria-expanded','true');
+  }catch(e){hideSug()}
+}
+async function find(){
+  if(!ed?.map)return;const q=$('#q').value.trim();hideSug();if(!q)return;const ll=parseLL(q);
+  if(ll){goTo(ll.lat,ll.lng);return}
+  try{const c=(await getJSON(`${GEO}findAddressCandidates?f=json&maxLocations=1&outFields=Match_addr&countryCode=USA&SingleLine=${encodeURIComponent(q)}${near()}`)).candidates?.[0];
+    if(c&&c.score>=70){goTo(c.location.y,c.location.x,c.address);return}}catch(e){}
+  try{const d=await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
+    if(d[0]){goTo(+d[0].lat,+d[0].lon,'');return}}catch(e){toast('Address search can’t reach the internet here. Paste lat, long instead');return}
+  toast('Address not found. Try the street and city, or paste lat, long from Google Maps');
+}
+$('#qGo').onclick=find;
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();find()}else if(e.key==='Escape')hideSug();else if(e.key==='ArrowDown'){const f=$('#sug li');if(f&&!$('#sug').hidden){e.preventDefault();f.focus()}}});
+$('#q').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(suggest,250)});
+document.addEventListener('click',e=>{if(!e.target.closest('#barSat'))hideSug()});
+$('#qMe').onclick=()=>{if(!navigator.geolocation){toast('Location isn’t available here');return}
+  const to=setTimeout(()=>toast('Location isn’t available here. Search the address instead'),9000);
+  navigator.geolocation.getCurrentPosition(p=>{clearTimeout(to);ed?.map?.setView([p.coords.latitude,p.coords.longitude],19)},()=>{clearTimeout(to);toast('Location isn’t available here. Search the address instead')},{enableHighAccuracy:true,timeout:8000})};
+function syncWallSel(){const sel=$('#sW'),n=ed.pts.length,cur=+sel.value||0,want=Math.max(n,1);
+  if(sel.options.length!==want){sel.innerHTML=Array.from({length:want},(_,i)=>`<option value="${i}">Wall ${letter(i)}</option>`).join('');sel.value=String(Math.min(cur,want-1))}}
+function geHref(){const j=ed?.job,c=ed?.center,q=(j?.addr||$('#q').value||'').trim();
+  return 'https://earth.google.com/web/search/'+encodeURIComponent(c?c.lat+','+c.lng:(q||'')).replace(/%2C/g,',')}
+async function findCenter(){ // address point for the job, used for the Google Earth button and approximate GPS
+  if(!ed||ed.center)return;const q=(ed.job?.addr||'').trim();if(!q)return;const ll=parseLL(q);if(ll){ed.center=ll;return}
+  try{const c=(await getJSON(`${GEO}findAddressCandidates?f=json&maxLocations=1&countryCode=USA&SingleLine=${encodeURIComponent(q)}`)).candidates?.[0];
+    if(c&&c.score>=80&&ed)ed.center={lat:c.location.y,lng:c.location.x}}catch(e){}
+  if(ed)$('#geOpen').href=geHref();
+}
+// read a length like "142.35 ft" or "43.4 m" from screenshot text
+function findLength(t){
+  t=String(t||'').replace(/(\d),(\d{3})/g,'$1$2').replace(/[|]/g,' ');
+  const re=/(\d+(?:\.\d+)?)\s*(feet|foot|ft\b|’|'|meters?\b|metres?\b|m\b|yards?\b|yd\b|miles?\b|mi\b|km\b)(?!\s*(?:²|2\b|sq))/gi,out=[];let m;
+  while((m=re.exec(t))){const v=parseFloat(m[1]),u=m[2].toLowerCase();if(!(v>0))continue;
+    const ft=/^f|’|'/.test(u)?v:/^m(?!i)/.test(u)?v/FT:/^y/.test(u)?v*3:/^mi/.test(u)?v*5280:/^km/.test(u)?v*1000/FT:v;
+    const before=t.slice(Math.max(0,m.index-40),m.index).toLowerCase();
+    out.push({ft,score:(/length|distance|line/.test(before)?3:0)+(/perimeter|area|total/.test(before)?-2:0)+(/^f|’|'/.test(u)?1:0),raw:m[0].trim()})}
+  out.sort((a,b)=>b.score-a.score);return out[0]||null;
+}
+let tessP=null;
+function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract){ok(window.Tesseract);return}
+  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>window.Tesseract?ok(window.Tesseract):no(new Error('not loaded'));sc.onerror=()=>{tessP=null;no(new Error('blocked'))};document.head.appendChild(sc)}))}
+async function readShot(file){
+  const msg=$('#ocrMsg');msg.hidden=false;msg.textContent='Reading the measurement from your screenshot…';
+  try{const T=await loadTess();const r=await T.recognize(file,'eng');if(!ed)return;
+    const hit=findLength(r?.data?.text);
+    if(hit){if(!$('#sA').value){$('#sA').value=(Math.round(hit.ft*100)/100).toString()}
+      msg.textContent='Found "'+hit.raw.replace(/\s+/g,' ')+'" in the screenshot'+(/m\b|meter|metre/i.test(hit.raw)?', converted to feet':'')+'. Pick the wall you measured, and check the number.';info()}
+    else msg.textContent='Couldn\u2019t find a measurement in the screenshot. Type the wall length in.'}
+  catch(e){msg.textContent='Couldn\u2019t read the screenshot here. Type the wall length in.'}
+}
+$('#shotIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f||!ed)return;$('#sA').value='';readShot(f);
+  const url=URL.createObjectURL(f);const img=new Image();
+  img.onload=()=>{
+    if(ed.map){ed.map.remove();ed.map=null}$('#mapEl').innerHTML='';
+    const w=img.naturalWidth,h=img.naturalHeight,b=[[0,0],[h,w]];
+    const map=L_.map('mapEl',mapOpts({crs:L_.CRS.Simple,minZoom:-5,maxZoom:5,zoomSnap:.25,attributionControl:false}));
+    addRot(map,$('#mapEl'),()=>ed.pts.length>1?{x:ed.pts[1].lng-ed.pts[0].lng,y:ed.pts[1].lat-ed.pts[0].lat}:null);
+    L_.imageOverlay(url,b).addTo(map);map.fitBounds(b);ed.map=map;ed.pts=[];ed.layer=L_.layerGroup().addTo(map);
+    map.on('click',ev=>mapTap(ev.latlng));setTimeout(()=>map.invalidateSize(),50);draw();
+  };img.src=url;e.target.value='';
+};
+
+// ---------- in-page report ----------
+let repMaps=[];
+const inClaude=!!window.claude?.use;
+function openReport(){
+  const j=job();if(!j)return;
+  const P=j.poly||[],W=P.length>2?walls(P):[],useSat=!!(L_&&j.anchor&&W.length&&!sat.fail&&!inClaude);
+  const LL=p=>{const q=toLL(p,j);return [q.lat,q.lng]};
+  const body=$('#repBody');
+  body.innerHTML=`<h1>${esc(j.name)}</h1><p class="meta">${esc(j.addr||'')}${j.addr?' · ':''}${leaks.length} leak${leaks.length===1?'':'s'} · ${esc(new Date().toLocaleDateString())}${W.length?' · walls '+W.map(w=>letter(w.i)+' '+Math.round(w.len)+' ft').join(', '):''}</p>
+    ${W.length?(useSat?'<div class="rmap" id="rm-all"></div>':planSVG(j,W,false)):'<p class="note">No roof outline yet.</p>'}
+    ${leaks.map(l=>{const p=leakPos(l,j),ll=toLL(p,j);return `<section class="rleak">
+      <h2><span class="num">${esc(l.n)}</span>Leak ${esc(l.n)}</h2>
+      <p><b>Measure on the roof:</b> ${wallTxt(l,'d1','w1')} · ${wallTxt(l,'d2','w2')}</p>
+      ${ll?`<p><b>GPS:</b> ${ll.lat}, ${ll.lng} · <a href="https://earth.google.com/web/search/${ll.lat},${ll.lng}" target="_blank" rel="noopener">Google Earth</a> · <a href="https://www.google.com/maps/search/?api=1&query=${ll.lat},${ll.lng}" target="_blank" rel="noopener">Google Maps</a></p>`:''}
+      ${l.note?`<p><b>Notes:</b> ${esc(l.note)}</p>`:''}
+      ${!p.err&&W.length?(useSat?`<div class="rmap" data-rl="${esc(l.id)}"></div>`:planSVG(j,W,false,l.id)):''}
+      <div class="rgrid">${(l.photos||[]).map(ph=>`<figure style="margin:0"><img src="${esc(store.url(ph))}" alt="Leak ${esc(l.n)} photo"><small>${esc(stamp(ph.t))}</small></figure>`).join('')}</div>
+      <p class="status">Logged ${esc(stamp(l.t))}</p></section>`}).join('')||'<p class="note">No leaks logged yet.</p>'}`;
+  $('#repPrint').hidden=inClaude;$('#repKml').hidden=!(j.anchor&&W.length);
+  $('#rep').hidden=false;document.body.style.overflow='hidden';$('#rep').scrollTop=0;
+  if(useSat){
+    const mk=(el,focus)=>{const m=L_.map(el,mapOpts({maxZoom:22,zoomSnap:.5,scrollWheelZoom:false}));
+      satLayer(m);
+      const g=L_.layerGroup().addTo(m);m.fitBounds(P.map(LL),{padding:[24,24],maxZoom:21});
+      drawOverlay(m,g,j,W,LL,focus,false,!!focus,focus?.id);repMaps.push(m);setTimeout(()=>m.invalidateSize(),60)};
+    const all=$('#rm-all');if(all)mk(all,null);
+    body.querySelectorAll('[data-rl]').forEach(el=>mk(el,leaks.find(l=>l.id===el.dataset.rl)));
+  }
+}
+function closeReport(){repMaps.forEach(m=>m.remove());repMaps=[];$('#rep').hidden=true;document.body.style.overflow=''}
+$('#repClose').onclick=closeReport;
+$('#repPrint').onclick=()=>{try{window.print()}catch(e){toast('Printing isn’t available here')}};
+$('#repDl').onclick=report;$('#repKml').onclick=kml;
+
+// ---------- exports ----------
+async function toData(url){try{const r=await fetch(url);const b=await r.blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})}catch(e){return null}}
+let dl=null;
+async function save(name,data,type){
+  if(dl){try{await dl.save({filename:name,data:new Blob([data],{type})});return}catch(e){if(e&&(e.code==='dismissed'||e.code==='declined'))return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+const fname=j=>(j.name||'job').replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-');
+const wallTxt=(l,dk,wk)=>l[dk]!==''&&l[dk]!=null?esc(l[dk])+' ft from wall '+letter(+l[wk]):'—';
+async function report(){
+  const j=job();if(!j)return;toast('Building report…');
+  const P=j.poly||[],W=P.length>2?walls(P):[];
+  const rows=[];
+  for(const l of leaks){
+    const p=leakPos(l,j),ll=toLL(p,j),imgs=[];
+    for(const ph of l.photos||[]){const d=await toData(store.url(ph));if(d)imgs.push(`<figure><img src="${d}"><figcaption>${esc(stamp(ph.t))}</figcaption></figure>`)}
+    rows.push(`<section><h2><span>${esc(l.n)}</span> Leak ${esc(l.n)}</h2>
+      <p><b>Measure on the roof:</b> ${wallTxt(l,'d1','w1')} · ${wallTxt(l,'d2','w2')}</p>
+      ${!p.err&&W.length?planSVG(j,W,true,l.id):''}
+      ${ll?`<p><b>GPS:</b> ${ll.lat}, ${ll.lng} · <a href="https://earth.google.com/web/search/${ll.lat},${ll.lng}">Google Earth</a> · <a href="https://www.google.com/maps/search/?api=1&query=${ll.lat},${ll.lng}">Google Maps</a></p>`:''}
+      ${l.note?`<p><b>Notes:</b> ${esc(l.note)}</p>`:''}<p class="m">Logged ${esc(stamp(l.t))}</p>
+      <div class="g">${imgs.join('')}</div></section>`);
+  }
+  const html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leak report - ${esc(j.name)}</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;color:#1b2026;max-width:900px;margin:0 auto;padding:24px}h1{margin:0;font-size:30px}h2{font-size:22px;margin:0 0 6px;display:flex;gap:10px;align-items:center}h2 span{background:#f26a1b;color:#fff;border-radius:50%;width:32px;height:32px;display:inline-grid;place-items:center;font-size:17px}section{border-top:2px solid #e3e6ea;padding:18px 0;page-break-inside:avoid}.m{color:#5d6670;font-size:13px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}figure{margin:0}img{width:100%;border-radius:8px}figcaption{font-size:12px;color:#5d6670}svg{width:100%;height:auto;max-height:560px}p{margin:4px 0}</style></head><body>
+<h1>Leak map report · ${esc(j.name)}</h1><p>${esc(j.addr||'')}</p><p class="m">Generated ${esc(new Date().toLocaleString())} · ${leaks.length} leaks${W.length?' · walls: '+W.map(w=>letter(w.i)+' '+Math.round(w.len)+' ft').join(', '):''}</p>
+${W.length?planSVG(j,W,true):''}${rows.join('')}</body></html>`;
+  await save('Leak-report-'+fname(j)+'.html',html,'text/html');
+}
+async function kml(){
+  const j=job();const a=j.anchor;
+  const ring=j.poly.concat([j.poly[0]]).map(p=>{const ll=toLL(p,j);return ll.lng+','+ll.lat+',0'}).join(' ');
+  const pm=leaks.map(l=>{const ll=toLL(leakPos(l,j),j);if(!ll)return'';
+    return `<Placemark><name>Leak ${esc(l.n)}</name><description>${esc(l.note||'')}</description><Point><coordinates>${ll.lng},${ll.lat},0</coordinates></Point></Placemark>`}).join('');
+  await save('Leaks-'+fname(j)+'.kml',`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(j.name)} leaks</name><Style id="r"><LineStyle><color>ff1b6af2</color><width>3</width></LineStyle><PolyStyle><color>331b6af2</color></PolyStyle></Style><Placemark><name>Roof outline</name><styleUrl>#r</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>${pm}</Document></kml>`,'application/vnd.google-earth.kml+xml');
+}
+
+// ---------- boot ----------
+function watchLeaks(){
+  if(unsubLeaks){unsubLeaks();unsubLeaks=null}
+  leaks=[];render();if(!jobId)return;
+  unsubLeaks=store.leaks(jobId,ls=>{leaks=ls;render()});
+}
+function pickJob(){
+  let saved=null;try{saved=localStorage.getItem('lm-job')}catch(_){}
+  const prev=jobId;
+  if(!jobs.find(x=>x.id===jobId))jobId=(jobs.find(x=>x.id===saved)||jobs[0])?.id||null;
+  if(jobId!==prev)watchLeaks();else render();
+}
+async function startDevice(note){
+  let idb=null;try{idb=await idbOpen()}catch(e){}
+  store=makeDevice(idb);await store.init();mode='device';
+  banner(idb?(note||''):'This browser won’t let the page save, so everything is lost when you close it. Download the report before you leave.');
+  store.jobs(js=>{jobs=js.sort((p,q)=>(q.created||0)-(p.created||0));pickJob()});
+}
+render();
+(async()=>{
+  const cl=window.claude;
+  if(!cl?.use){await startDevice('');return}
+  const to=new Promise(r=>setTimeout(()=>r('t'),12000));
+  const [d,a,w]=await Promise.all(['db','assets','downloads'].map(n=>Promise.race([cl.use(n).catch(()=>null),to]).then(v=>v==='t'?null:v)));
+  dl=w||null;
+  if(!d){await startDevice('Saving to your Claude account isn’t available here, so jobs are kept on this device only.');return}
+  store=makeCloud(d,a||null);mode='cloud';await store.init();
+  if(!a)banner('Photos can’t be saved for your account here, so the camera won’t keep pictures.');
+  store.jobs(js=>{jobs=js.sort((p,q)=>(q.created||0)-(p.created||0));pickJob()});
+})();
+}
+</script>
+
+</head></html>
